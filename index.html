@@ -6,7 +6,7 @@
 <meta name="description" content="Calcula el crecimiento del capital y la rejilla para cualquier criptomoneda.">
 <title>Tablero Cripto</title>
 <link rel="stylesheet" href="./estilos.css?v=patrimonio">
-<script defer src="./simulacion.js?v=patrimonio"></script>
+<script defer src="./simulacion.js?v=pnl-flotante"></script>
 <script defer src="./tablero.js"></script>
 </head>
 <body>
@@ -66,7 +66,7 @@
       </tr></thead>
       <tbody></tbody>
     </table>
-    <p class="note" id="monthly-margin-note">Debajo del P&amp;L mensual se muestra la variación del precio del activo. El P&amp;L acumulado es el patrimonio al cierre menos el capital inicial total. El capital operativo incluye la rejilla reinvertida a capital. Margen acumulado sobre el aporte inicial y la rejilla repartida. Margen + ganancias es la diferencia entre patrimonio y capital operativo, expresada como porcentaje del patrimonio.</p>
+    <p class="note" id="monthly-margin-note">El P&amp;L mensual es el cambio total del patrimonio. El P&amp;L acumulado es la ganancia o pérdida flotante de la posición. El patrimonio suma capital operativo, margen acumulado, P&amp;L flotante y el ajuste neto (rejilla pendiente menos financiación acumulada). Margen + ganancias es la diferencia entre patrimonio y capital operativo, expresada como porcentaje del patrimonio.</p>
   </div>
   </section>
   <footer>La trayectoria de precios es hipotética e incluye retrocesos y recuperaciones. La simulación usa exposición de 3× sobre el operativo, margen de mantenimiento de 1% y funding anual de 8%. Los ajustes se guardan en este navegador.</footer>

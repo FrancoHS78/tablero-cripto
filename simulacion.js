@@ -10,6 +10,7 @@
   const dayMs = 86400000;
   const dayCount = (end - start) / dayMs;
   const dollars = new Intl.NumberFormat('es-MX', {maximumFractionDigits:0});
+  const signedDollars = new Intl.NumberFormat('es-MX', {maximumFractionDigits:0, signDisplay:'exceptZero'});
   const capitalFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
   const decimal = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
   const marginPercentFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:1, maximumFractionDigits:1});
@@ -139,7 +140,8 @@
     let firstReinvestment = null;
     let exit = equity <= quantity * maintenance ? {status:'Margen inicial insuficiente', time:start} : null;
     if (exit) equity = 0;
-    const markedEquity = () => settings.capital + realizedGrid - funding + quantity * price - cost;
+    const positionPnl = () => quantity * price - cost;
+    const markedEquity = () => settings.capital + realizedGrid - funding + positionPnl();
     const months = [];
     let openingEquity = settings.capital;
     let openingPrice = price;
@@ -197,7 +199,8 @@
         months.push({
           time, year:date.getUTCFullYear(), grid:monthlyGrid, pnl:equity - openingEquity,
           priceChange:price / openingPrice - 1,
-          cumulativePnl:equity - settings.capital,
+          floatingPnl:exit ? null : positionPnl(),
+          equityAdjustment:exit ? null : pending - funding,
           equity, out:monthlyOut, closed: Boolean(exit && exit.time < time - (date.getUTCDate() - 1) * dayMs),
           operating: exit ? null : operating,
           safetyMargin: exit ? null : safetyMargin,
@@ -299,9 +302,9 @@
         <td class="text-end">${dollars.format(row.grid)}</td>
         <td class="text-end"><span${row.pnl < 0 ? ' class="text-destructive"' : ''}>${dollars.format(row.pnl)}</span><br><small>Activo ${priceChangeFormat.format(row.priceChange)}</small></td>
         <td class="text-end">${row.operating === null ? '—' : dollars.format(row.operating)}</td>
-        <td class="text-end${row.cumulativePnl < 0 ? ' text-destructive' : ''}">${dollars.format(row.cumulativePnl)}</td>
+        <td class="text-end${row.floatingPnl < 0 ? ' text-destructive' : ''}">${row.floatingPnl === null ? '—' : dollars.format(row.floatingPnl)}</td>
         <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
-        <td class="text-end equity-column">${dollars.format(row.equity)}</td>
+        <td class="text-end equity-column">${dollars.format(row.equity)}${row.equityAdjustment === null ? '' : `<br><small>Ajuste ${signedDollars.format(row.equityAdjustment)}</small>`}</td>
         <td class="text-end">${row.equityBufferPct === null ? '—' : `${marginPercentFormat.format(row.equityBufferPct)}%`}</td>
         <td class="text-end">${row.closed ? '—' : row.out}</td></tr>`).join('');
     return true;
