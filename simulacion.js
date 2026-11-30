@@ -12,6 +12,7 @@
   const dollars = new Intl.NumberFormat('es-MX', {maximumFractionDigits:0});
   const capitalFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
   const decimal = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
+  const marginPercentFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:1, maximumFractionDigits:1});
   const monthName = new Intl.DateTimeFormat('es-MX', {month:'short', year:'2-digit', timeZone:'UTC'});
   const dateName = new Intl.DateTimeFormat('es-MX', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
   function makeScenarios(from, count) {
@@ -93,6 +94,7 @@
     const dailyFunding = settings.fundingPct / 100 / 365;
     const capitalShare = settings.capitalProfitPct / 100;
     let operating = settings.capital * settings.operatingPct / 100;
+    const initialSafetyMargin = settings.capital - operating;
     let quantity = operating * settings.leverage;
     let cost = quantity;
     let realizedGrid = 0;
@@ -157,9 +159,13 @@
       }
 
       if (new Date(time + dayMs).getUTCDate() === 1) {
+        const distributedGrid = realizedGrid - pending;
+        const safetyMargin = initialSafetyMargin + distributedGrid * (1 - capitalShare);
         months.push({
           time, year:date.getUTCFullYear(), grid:monthlyGrid, pnl:equity - openingEquity,
-          equity, out:monthlyOut, closed: Boolean(exit && exit.time < time - (date.getUTCDate() - 1) * dayMs)
+          equity, out:monthlyOut, closed: Boolean(exit && exit.time < time - (date.getUTCDate() - 1) * dayMs),
+          safetyMargin: exit ? null : safetyMargin,
+          safetyMarginPct: exit ? null : 100 * safetyMargin / (settings.capital + distributedGrid)
         });
         openingEquity = equity;
         monthlyGrid = 0;
@@ -254,6 +260,7 @@
         <td class="text-end">${dollars.format(row.grid)}</td>
         <td class="text-end">${dollars.format(row.pnl)}</td>
         <td class="text-end">${dollars.format(row.equity)}</td>
+        <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
         <td class="text-end">${row.closed ? '—' : row.out}</td></tr>`).join('');
     return true;
   }

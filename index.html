@@ -6,7 +6,7 @@
 <meta name="description" content="Calcula el crecimiento del capital y la rejilla para cualquier criptomoneda.">
 <title>Tablero Cripto</title>
 <link rel="stylesheet" href="./estilos.css">
-<script defer src="./simulacion.js?v=reparto-editable"></script>
+<script defer src="./simulacion.js?v=margen-mensual"></script>
 <script defer src="./tablero.js"></script>
 </head>
 <body>
@@ -51,16 +51,18 @@
     </div>
     <p class="text-small event-line"></p>
     <p class="text-small reinvestment-line"></p>
-    <table class="table table-sm monthly">
+    <table class="table table-sm monthly" aria-describedby="monthly-margin-note">
       <thead><tr>
         <th scope="col">Mes</th>
         <th scope="col" class="text-end">Rejilla USD</th>
         <th scope="col" class="text-end">P&L mes USD</th>
         <th scope="col" class="text-end">Patrimonio USD</th>
+        <th scope="col" class="text-end">Margen acumulado</th>
         <th scope="col" class="text-end">Días fuera</th>
       </tr></thead>
       <tbody></tbody>
     </table>
+    <p class="note" id="monthly-margin-note">Margen en USDT. Porcentaje sobre el aporte inicial y la rejilla repartida.</p>
   </div>
   </section>
   <footer>La simulación hipotética usa exposición de 3× sobre el operativo, margen de mantenimiento de 1% y funding anual de 8%. Los ajustes se guardan en este navegador.</footer>
