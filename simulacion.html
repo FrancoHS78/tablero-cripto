@@ -3,61 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Simulación mensual de una rejilla de futuros, de 2027 a 2029.">
 <title>Simulación de 36 meses · Tablero Cripto</title>
-<link rel="stylesheet" href="./estilos.css">
-<script defer src="./simulacion.js"></script>
 </head>
 <body>
-<main class="shell">
-<header class="header">
-<div><h1>Simulación de 36 meses</h1><p id="asset-caption">Enero 2027 a diciembre 2029</p></div>
-<a class="button primary" href="./index.html">Volver al tablero</a>
-</header>
-<section id="grid-monthly-2027">
-  <div class="panel simulation-settings">
-  <div class="fields core"></div>
-  <details>
-    <summary class="cursor-interaction">Rango, margen, funding y stop</summary>
-    <div class="fields risk"></div>
-  </details>
-  </div>
-  <p class="text-destructive" role="alert" hidden></p>
-  <div class="results panel" aria-live="polite">
-    <table class="table table-sm comparison">
-      <thead><tr><th scope="col">Escenario</th><th scope="col" class="text-end">Saldo dic 2029 (USD)</th><th scope="col">Salida</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <div class="fields filters">
-      <label class="form-label">Detalle mensual
-        <select class="form-select" name="scenario">
-          <option value="early">Caída temprana</option>
-          <option value="late">Caída tardía</option>
-          <option value="baseline">Sin salto</option>
-        </select>
-      </label>
-      <label class="form-label">Año
-        <select class="form-select" name="year">
-          <option>2027</option><option>2028</option><option>2029</option>
-          <option value="all">Todos</option>
-        </select>
-      </label>
-    </div>
-    <p class="text-small event-line"></p>
-    <p class="text-small reinvestment-line"></p>
-    <table class="table table-sm monthly">
-      <thead><tr>
-        <th scope="col">Mes</th>
-        <th scope="col" class="text-end">Rejilla USD</th>
-        <th scope="col" class="text-end">P&L mes USD</th>
-        <th scope="col" class="text-end">Patrimonio USD</th>
-        <th scope="col" class="text-end">Días fuera</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-</section>
-<footer>Resultados hipotéticos. El modelo revisa el precio una vez por día, recentra al superar el techo y conserva la posición. El saldo final usa los aportes iniciales, sin añadir los aportes planeados del tablero.</footer>
-</main>
+<a href="./index.html#simulacion">Abrir la simulación de 36 meses</a>
+<script>
+const target = new URL('./index.html', location.href);
+const asset = new URLSearchParams(location.search).get('activo');
+if (asset) target.searchParams.set('activo', asset);
+target.hash = 'simulacion';
+location.replace(target);
+</script>
 </body>
 </html>

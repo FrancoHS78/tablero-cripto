@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Tablero personal de riesgo y aportes para cualquier criptomoneda.">
+<meta name="description" content="Calcula el crecimiento del capital y la rejilla para cualquier criptomoneda.">
 <title>Tablero Cripto</title>
 <link rel="stylesheet" href="./estilos.css">
+<script defer src="./simulacion.js"></script>
 <script defer src="./tablero.js"></script>
 </head>
 <body>
 <main class="shell">
   <header class="header">
-    <div><h1>Tablero Cripto</h1><p>Revisa el margen y planea tus aportes por activo.</p></div>
-    <a class="button primary" id="simulation-link" href="./simulacion.html">Simulación de 36 meses</a>
+    <div><h1>Tablero Cripto</h1><p>Capital, rejilla y simulación de 36 meses.</p></div>
+    <a class="button primary" id="simulation-link" href="#simulacion">Simulación de 36 meses</a>
   </header>
   <section class="panel controls" aria-label="Seleccionar activo">
     <label>Activo <select id="asset-select"></select></label>
@@ -21,36 +22,52 @@
       <button class="button" type="submit">Añadir activo</button>
     </form>
   </section>
-  <p class="note" id="empty">Puedes abrir la simulación con valores de ejemplo o añadir un activo para guardar tu seguimiento.</p>
-  <div id="workspace" hidden>
-    <div class="dashboard">
-      <section class="panel highlight">
-        <h2>Riesgo de liquidación</h2>
-        <div class="fields" id="risk-fields"></div>
-        <div class="readout" aria-live="polite"><strong id="buffer">—</strong><span>Distancia a liquidación tras reinvertir</span></div>
-        <p class="note" id="risk-note"></p>
-      </section>
-      <section class="panel">
-        <h2>Capital y rejilla</h2>
-        <div class="fields" id="capital-fields"></div>
-        <p class="note" id="grid-note" aria-live="polite"></p>
-      </section>
+  <section class="panel simulation-settings" id="simulacion">
+    <h2>Capital y rejilla</h2>
+    <div class="fields core"></div>
+    <p class="note">Reinversión diaria al alcanzar el mínimo acumulado. Las ganancias por precio quedan en la posición.</p>
+    <details>
+      <summary>Caída y rebote de los escenarios</summary>
+      <div class="fields risk"></div>
+    </details>
+  </section>
+  <section aria-label="Resultados de la simulación">
+  <p class="text-destructive" role="alert" hidden></p>
+  <div class="results panel" aria-live="polite">
+    <table class="table table-sm comparison">
+      <thead><tr><th scope="col">Escenario</th><th scope="col" class="text-end">Saldo dic 2029 (USD)</th><th scope="col">Salida</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="fields filters">
+      <label class="form-label">Detalle mensual
+        <select class="form-select" name="scenario">
+          <option value="early">Caída temprana</option>
+          <option value="late">Caída tardía</option>
+          <option value="baseline">Sin salto</option>
+        </select>
+      </label>
+      <label class="form-label">Año
+        <select class="form-select" name="year">
+          <option>2027</option><option>2028</option><option>2029</option>
+          <option value="all">Todos</option>
+        </select>
+      </label>
     </div>
-    <section class="panel">
-      <h2>Aportes por nivel de precio</h2>
-      <div id="tranches" class="tranches"></div>
-    </section>
-    <section class="panel">
-      <h2>Lectura de mercado</h2>
-      <div class="fields">
-        <label>Bitcoin y estructura de precio <input type="text" name="btc" placeholder="Soporte o invalidación" maxlength="160"></label>
-        <label>Open interest y funding <input type="text" name="derivatives" placeholder="Cambios que estás observando" maxlength="160"></label>
-        <label>Liquidez del perpetuo <input type="text" name="liquidity" placeholder="Profundidad y spread" maxlength="160"></label>
-        <label>Ondas de Elliott <input type="text" name="elliott" placeholder="Conteo y nivel de invalidación" maxlength="160"></label>
-      </div>
-    </section>
+    <p class="text-small event-line"></p>
+    <p class="text-small reinvestment-line"></p>
+    <table class="table table-sm monthly">
+      <thead><tr>
+        <th scope="col">Mes</th>
+        <th scope="col" class="text-end">Rejilla USD</th>
+        <th scope="col" class="text-end">P&L mes USD</th>
+        <th scope="col" class="text-end">Patrimonio USD</th>
+        <th scope="col" class="text-end">Días fuera</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
   </div>
-  <footer>Datos manuales. Los cambios se guardan en este navegador.</footer>
+  </section>
+  <footer>Enero 2027 a diciembre 2029. La simulación hipotética usa exposición de 3× sobre el operativo, margen de mantenimiento de 1% y funding anual de 8%. Los ajustes se guardan en este navegador.</footer>
 </main>
 </body>
 </html>
