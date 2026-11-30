@@ -6,7 +6,7 @@
 <meta name="description" content="Calcula el crecimiento del capital y la rejilla para cualquier criptomoneda.">
 <title>Tablero Cripto</title>
 <link rel="stylesheet" href="./estilos.css">
-<script defer src="./simulacion.js?v=margen-y-ganancias"></script>
+<script defer src="./simulacion.js?v=capital-operativo-mensual"></script>
 <script defer src="./tablero.js"></script>
 </head>
 <body>
@@ -57,13 +57,14 @@
         <th scope="col" class="text-end">Rejilla USD</th>
         <th scope="col" class="text-end">P&L mes USD</th>
         <th scope="col" class="text-end">Patrimonio USD</th>
+        <th scope="col" class="text-end">Capital operativo USD</th>
         <th scope="col" class="text-end">Margen acumulado</th>
         <th scope="col" class="text-end">Margen + ganancias (%)</th>
         <th scope="col" class="text-end">Días fuera</th>
       </tr></thead>
       <tbody></tbody>
     </table>
-    <p class="note" id="monthly-margin-note">Margen acumulado sobre el aporte inicial y la rejilla repartida. Margen + ganancias sobre el patrimonio del mes, después de funding.</p>
+    <p class="note" id="monthly-margin-note">Capital operativo al cierre del mes, incluida la rejilla reinvertida a capital. Margen acumulado sobre el aporte inicial y la rejilla repartida. Margen + ganancias es la diferencia entre patrimonio y capital operativo, expresada como porcentaje del patrimonio.</p>
   </div>
   </section>
   <footer>La simulación hipotética usa exposición de 3× sobre el operativo, margen de mantenimiento de 1% y funding anual de 8%. Los ajustes se guardan en este navegador.</footer>
