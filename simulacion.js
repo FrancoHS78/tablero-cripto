@@ -32,6 +32,7 @@
   const modelSettings = {
     leverage:3, lower:30, upper:25, maintenancePct:1, fundingPct:8
   };
+  const gridShares = { '1:0':1, '1:1':1 / 2, '1:2':1 / 3, '1:3':1 / 4, '1:4':1 / 5 };
 
   function field([key, label, value, min, max]) {
     return `<label class="form-label">${label}
@@ -45,7 +46,22 @@
         <option value="total">Capital inicial total</option>
         <option value="operating">Capital operativo</option>
       </select>
-    </label>${core.map(field).join('')}`;
+    </label>${core.map(field).join('')}
+    <label class="form-label">Reparto de ganancia de rejilla
+      <select class="form-select" name="gridAllocation">
+        <option value="1:0">100% a rejilla</option>
+        <option value="1:1">1 a rejilla / 1 a capital</option>
+        <option value="1:2">1 a rejilla / 2 a capital</option>
+        <option value="1:3">1 a rejilla / 3 a capital</option>
+        <option value="1:4">1 a rejilla / 4 a capital</option>
+      </select>
+    </label>
+    <label class="form-label" hidden>Destino de la parte de capital
+      <select class="form-select" name="capitalDestination">
+        <option value="margin">Margen de seguridad</option>
+        <option value="directional">Exposición direccional</option>
+      </select>
+    </label>`;
   root.querySelector('.risk').innerHTML = risk.map(field).join('');
 
   function simulate(settings, scenario) {
@@ -58,6 +74,8 @@
     const maintenance = settings.maintenancePct / 100;
     const inRangeDailyRate = settings.gridApr / 100 / 365;
     const dailyFunding = settings.fundingPct / 100 / 365;
+    const gridShare = gridShares[settings.gridAllocation] ?? 1;
+    const destinationIsMargin = settings.capitalDestination !== 'directional';
     let operating = settings.capital * settings.operatingPct / 100;
     let quantity = operating * settings.leverage;
     let cost = quantity;
@@ -67,10 +85,7 @@
     let price = 1;
     let rangeCenter = 1;
     let equity = settings.capital;
-    let peak = equity;
-    let lastReinvested = -1;
     let firstReinvestment = null;
-    let stopPeak = settings.stopDrop > 0 && settings.stopAt === 1 ? equity : null;
     let exit = equity <= quantity * maintenance ? {status:'Margen inicial insuficiente', time:start} : null;
     if (exit) equity = 0;
     const markedEquity = () => settings.capital + realizedGrid - funding + quantity * price - cost;
@@ -104,12 +119,15 @@
             realizedGrid += profit;
             pending += profit;
           }
-          if (pending > 0 && pending >= settings.minimumReinvestment) {
-            const addedNotional = pending * settings.leverage;
+          const gridAmount = pending * gridShare;
+          if (gridAmount > 0 && gridAmount >= settings.minimumReinvestment) {
+            const capitalAmount = pending - gridAmount;
+            const positionAmount = destinationIsMargin ? gridAmount : pending;
+            const addedNotional = positionAmount * settings.leverage;
             quantity += addedNotional / price;
             cost += addedNotional;
-            operating += pending;
-            firstReinvestment ??= {time, amount:pending};
+            operating += gridAmount;
+            firstReinvestment ??= {time, amount:pending, gridAmount, capitalAmount};
             pending = 0;
           }
 
@@ -143,6 +161,9 @@
   const allocationInput = root.querySelector('input[name=operatingPct]');
   const basisInput = root.querySelector('select[name=capitalBasis]');
   const breakdown = root.querySelector('#capital-breakdown');
+  const allocationBreakdown = root.querySelector('#allocation-breakdown');
+  const allocationSelect = root.querySelector('select[name=gridAllocation]');
+  const destinationField = root.querySelector('select[name=capitalDestination]').closest('label');
   let previousBasis = basisInput.value;
 
   function splitCapital(amount, operatingPct, basis) {
@@ -163,6 +184,8 @@
     setCapitalBounds();
     capitalInput.closest('label').firstChild.textContent = basisInput.value === 'operating'
       ? 'Capital operativo (USDT)' : 'Capital inicial total (USDT)';
+    const gridShare = gridShares[allocationSelect.value] ?? 1;
+    destinationField.hidden = gridShare === 1;
     const invalid = controls.find(input => input.type === 'number' && (!input.value || !input.validity.valid));
     alert.hidden = !invalid;
     results.hidden = Boolean(invalid);
@@ -170,6 +193,7 @@
       const label = invalid.closest('label').firstChild.textContent.trim();
       alert.textContent = `${label}. Introduce un valor entre ${invalid.min} y ${invalid.max}.`;
       breakdown.textContent = '';
+      allocationBreakdown.textContent = '';
       return false;
     }
 
@@ -179,6 +203,11 @@
     const {total, operating, margin} = splitCapital(values.capital, values.operatingPct, values.capitalBasis);
     values.capital = total;
     breakdown.textContent = `Capital inicial total ${capitalFormat.format(total)} USDT · Capital operativo ${capitalFormat.format(operating)} USDT · Margen de seguridad inicial ${capitalFormat.format(margin)} USDT`;
+    const capitalDestination = values.capitalDestination === 'margin' ? 'margen' : 'exposición direccional';
+    const minimumBatch = values.minimumReinvestment / gridShare;
+    allocationBreakdown.textContent = gridShare === 1
+      ? 'Reinversión diaria al alcanzar el mínimo acumulado.'
+      : `Reparto diario al acumular ${capitalFormat.format(minimumBatch)} USDT o más · ${decimal.format(gridShare * 100)}% a rejilla y ${decimal.format((1 - gridShare) * 100)}% a ${capitalDestination}.`;
     const outcomes = scenarios.map(scenario => simulate({...modelSettings, ...values}, scenario));
     const selected = outcomes.find(outcome => outcome.scenario.key === values.scenario);
     results.querySelector('.comparison tbody').innerHTML = outcomes.map(({scenario, exit, equity}) => `
@@ -190,8 +219,11 @@
       ? `−${decimal.format(values.drop)}% el ${dateName.format(scenario.shock)} · +${decimal.format(values.rise)}% el ${dateName.format(scenario.rally)}`
       : 'Variación gradual del precio';
     results.querySelector('.event-line').textContent = events;
+    const splitDescription = firstReinvestment?.capitalAmount > 0
+      ? ` · ${capitalFormat.format(firstReinvestment.gridAmount)} a rejilla y ${capitalFormat.format(firstReinvestment.capitalAmount)} a ${capitalDestination}`
+      : '';
     results.querySelector('.reinvestment-line').textContent = firstReinvestment
-      ? `Primera reinversión el ${dateName.format(firstReinvestment.time)} · USD ${decimal.format(firstReinvestment.amount)}`
+      ? `Primera reinversión el ${dateName.format(firstReinvestment.time)} · ${capitalFormat.format(firstReinvestment.amount)} USDT${splitDescription}`
       : 'Sin reinversiones en el plazo';
     results.querySelector('.monthly tbody').innerHTML = selected.months
       .filter(row => values.year === 'all' || row.year === Number(values.year))
