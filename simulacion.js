@@ -300,8 +300,8 @@
         <td class="text-end"><span${row.pnl < 0 ? ' class="text-destructive"' : ''}>${dollars.format(row.pnl)}</span><br><small>Activo ${priceChangeFormat.format(row.priceChange)}</small></td>
         <td class="text-end">${row.operating === null ? '—' : dollars.format(row.operating)}</td>
         <td class="text-end${row.cumulativePnl < 0 ? ' text-destructive' : ''}">${dollars.format(row.cumulativePnl)}</td>
-        <td class="text-end">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
+        <td class="text-end equity-column">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.equityBufferPct === null ? '—' : `${marginPercentFormat.format(row.equityBufferPct)}%`}</td>
         <td class="text-end">${row.closed ? '—' : row.out}</td></tr>`).join('');
     return true;

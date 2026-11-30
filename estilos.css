@@ -23,6 +23,8 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .results{display:grid;gap:.8rem}.results table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem;font-variant-numeric:tabular-nums}
 .results :is(th,td){text-align:left;padding:.5rem .32rem;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .results .text-end{text-align:right}
+.results .equity-column{background:#edf6f4;color:#145354;font-weight:650}
+@media(prefers-color-scheme:dark){.results .equity-column{background:#223b3b;color:#a9dfdb}}
 .results .monthly th:last-child{width:13%}
 .results .comparison th:first-child{width:32%}
 .simulation-settings{margin:.9rem 0;scroll-margin-top:1rem}
