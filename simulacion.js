@@ -165,7 +165,8 @@
           time, year:date.getUTCFullYear(), grid:monthlyGrid, pnl:equity - openingEquity,
           equity, out:monthlyOut, closed: Boolean(exit && exit.time < time - (date.getUTCDate() - 1) * dayMs),
           safetyMargin: exit ? null : safetyMargin,
-          safetyMarginPct: exit ? null : 100 * safetyMargin / (settings.capital + distributedGrid)
+          safetyMarginPct: exit ? null : 100 * safetyMargin / (settings.capital + distributedGrid),
+          equityBufferPct: exit ? null : 100 * (equity - operating) / equity
         });
         openingEquity = equity;
         monthlyGrid = 0;
@@ -261,6 +262,7 @@
         <td class="text-end">${dollars.format(row.pnl)}</td>
         <td class="text-end">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
+        <td class="text-end">${row.equityBufferPct === null ? '—' : `${marginPercentFormat.format(row.equityBufferPct)}%`}</td>
         <td class="text-end">${row.closed ? '—' : row.out}</td></tr>`).join('');
     return true;
   }
