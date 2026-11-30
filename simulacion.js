@@ -47,7 +47,7 @@
   const modelSettings = {
     leverage:3, lower:30, upper:25, maintenancePct:1, fundingPct:8
   };
-  const capitalShares = { '1:0':1, '2:1':2 / 3, '1:1':1 / 2, '1:2':1 / 3, '1:3':1 / 4, '1:4':1 / 5, '0:1':0 };
+  const legacyCapitalPct = { '1:0':100, '2:1':200 / 3, '1:1':50, '1:2':100 / 3, '1:3':25, '1:4':20, '0:1':0 };
 
   function field([key, label, value, min, max]) {
     return `<label class="form-label">${label}
@@ -62,16 +62,11 @@
         <option value="operating">Capital operativo</option>
       </select>
     </label>${core.map(field).join('')}
-    <label class="form-label">Reparto de ganancia de rejilla
-      <select class="form-select" name="gridAllocation">
-        <option value="1:0">100% a capital</option>
-        <option value="2:1">2 a capital / 1 a margen</option>
-        <option value="1:1">1 a capital / 1 a margen</option>
-        <option value="1:2">1 a capital / 2 a margen</option>
-        <option value="1:3">1 a capital / 3 a margen</option>
-        <option value="1:4">1 a capital / 4 a margen</option>
-        <option value="0:1">100% a margen</option>
-      </select>
+    <label class="form-label">Rejilla a capital (%)
+      <input class="form-control" name="capitalProfitPct" type="number" value="100" min="0" max="100" step="0.01">
+    </label>
+    <label class="form-label">Rejilla a margen (%)
+      <input class="form-control" name="marginProfitPct" type="number" value="0" min="0" max="100" step="0.01">
     </label>`;
   root.querySelector('.risk').innerHTML = risk.map(field).join('');
   const yearSelect = root.querySelector('select[name=year]');
@@ -96,7 +91,7 @@
     const maintenance = settings.maintenancePct / 100;
     const inRangeDailyRate = settings.gridApr / 100 / 365;
     const dailyFunding = settings.fundingPct / 100 / 365;
-    const capitalShare = capitalShares[settings.gridAllocation] ?? 1;
+    const capitalShare = settings.capitalProfitPct / 100;
     let operating = settings.capital * settings.operatingPct / 100;
     let quantity = operating * settings.leverage;
     let cost = quantity;
@@ -180,10 +175,21 @@
   const results = root.querySelector('.results');
   const capitalInput = root.querySelector('input[name=capital]');
   const allocationInput = root.querySelector('input[name=operatingPct]');
+  const capitalProfitInput = root.querySelector('input[name=capitalProfitPct]');
+  const marginProfitInput = root.querySelector('input[name=marginProfitPct]');
   const basisInput = root.querySelector('select[name=capitalBasis]');
   const breakdown = root.querySelector('#capital-breakdown');
   const allocationBreakdown = root.querySelector('#allocation-breakdown');
   let previousBasis = basisInput.value;
+
+  function syncProfitSplit(source, value = source.valueAsNumber, allowBlank = false) {
+    const points = Math.min(10000, Math.max(0, Math.round((Number.isFinite(value) ? value : 0) * 100)));
+    const other = source === capitalProfitInput ? marginProfitInput : capitalProfitInput;
+    other.value = (10000 - points) / 100;
+    if ((!allowBlank || source.value !== '') && source.valueAsNumber !== points / 100) {
+      source.value = points / 100;
+    }
+  }
 
   function splitCapital(amount, operatingPct, basis) {
     const share = operatingPct / 100;
@@ -224,8 +230,7 @@
     const {total, operating, margin} = splitCapital(values.capital, values.operatingPct, values.capitalBasis);
     values.capital = total;
     breakdown.textContent = `Capital inicial total ${capitalFormat.format(total)} USDT · Capital operativo ${capitalFormat.format(operating)} USDT · Margen de seguridad inicial ${capitalFormat.format(margin)} USDT`;
-    const capitalShare = capitalShares[values.gridAllocation];
-    allocationBreakdown.textContent = `Reparto diario al acumular ${capitalFormat.format(values.minimumReinvestment)} USDT o más · ${decimal.format(capitalShare * 100)}% a capital operativo y ${decimal.format((1 - capitalShare) * 100)}% a margen.`;
+    allocationBreakdown.textContent = `Reparto diario al acumular ${capitalFormat.format(values.minimumReinvestment)} USDT o más · ${decimal.format(values.capitalProfitPct)}% a capital operativo y ${decimal.format(values.marginProfitPct)}% a margen.`;
     const outcomes = scenarios.map(scenario => simulate({...modelSettings, ...values}, scenario));
     const selected = outcomes.find(outcome => outcome.scenario.key === values.scenario);
     results.querySelector('.comparison tbody').innerHTML = outcomes.map(({scenario, exit, equity}) => `
@@ -266,12 +271,24 @@
     capitalInput.value = saved?.capital ?? defaultCapital;
     if (!capitalInput.value || !capitalInput.validity.valid) capitalInput.value = defaultCapital;
     previousBasis = basisInput.value;
+    const oldSplit = legacyCapitalPct[saved?.gridAllocation];
+    syncProfitSplit(capitalProfitInput, saved?.capitalProfitPct === undefined && typeof oldSplit === 'number'
+      ? oldSplit : capitalProfitInput.valueAsNumber);
     render();
+  }
+
+  function saveInputs() {
+    if (!render()) return;
+    const values = Object.fromEntries(controls.map(input => [input.name,input.value]));
+    root.dispatchEvent(new CustomEvent('simulation-updated', {detail:values}));
   }
 
   root.addEventListener('asset-selected', event => restore(event.detail));
   root.addEventListener('input', event => {
     if (!controls.includes(event.target)) return;
+    if (event.target === capitalProfitInput || event.target === marginProfitInput) {
+      syncProfitSplit(event.target, event.target.valueAsNumber, true);
+    }
     if (event.target === basisInput && basisInput.value !== previousBasis) {
       if (capitalInput.value && capitalInput.validity.valid && allocationInput.value && allocationInput.validity.valid) {
         const split = splitCapital(capitalInput.valueAsNumber, allocationInput.valueAsNumber, previousBasis);
@@ -280,9 +297,13 @@
       }
       previousBasis = basisInput.value;
     }
-    if (!render()) return;
-    const values = Object.fromEntries(controls.map(input => [input.name,input.value]));
-    root.dispatchEvent(new CustomEvent('simulation-updated', {detail:values}));
+    saveInputs();
+  });
+  root.addEventListener('focusout', event => {
+    if ((event.target === capitalProfitInput || event.target === marginProfitInput) && event.target.value === '') {
+      syncProfitSplit(event.target);
+      saveInputs();
+    }
   });
   render();
 })();
