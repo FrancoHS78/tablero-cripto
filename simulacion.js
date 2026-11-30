@@ -16,7 +16,7 @@
   const monthName = new Intl.DateTimeFormat('es-MX', {month:'short', year:'2-digit', timeZone:'UTC'});
   const dateName = new Intl.DateTimeFormat('es-MX', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
   function makeScenarios(from, count) {
-    const baseline = {key:'baseline', label:'Sin caída', events:[]};
+    const baseline = {key:'baseline', label:'Sin caída abrupta', events:[]};
     if (count < 3) return [baseline];
     // Keep the timing of both shocks and rebounds proportionate to the remaining horizon.
     const event = (shockOffset, rallyOffset, firstDay, lastDay) => {
@@ -38,6 +38,27 @@
   }
 
   const scenarios = makeScenarios(start, dayCount);
+
+  function makeDailyPriceMoves(from, count) {
+    // Synthetic monthly log-return adjustments, with daily swings around each month's trend.
+    const monthlyMoves = [
+      0.07, 0.09, -0.17, 0.05, -0.10, 0.12, 0.04, -0.23,
+      0.15, 0.08, -0.07, 0.02, 0.11, -0.14, 0.06, 0.14,
+      -0.21, 0.10, -0.04, 0.07, 0.04, -0.12, 0.13, 0.02
+    ];
+    const first = new Date(from);
+    return Array.from({length:count}, (_, day) => {
+      const date = new Date(from + day * dayMs);
+      const year = date.getUTCFullYear();
+      const month = date.getUTCMonth();
+      const monthIndex = (year - first.getUTCFullYear()) * 12 + month - first.getUTCMonth();
+      const daysInMonth = (Date.UTC(year, month + 1, 1) - Date.UTC(year, month, 1)) / dayMs;
+      const dailySwing = 0.013 * Math.sin(day * 2 * Math.PI / 9) + 0.008 * Math.sin(day * 2 * Math.PI / 17);
+      return monthlyMoves[monthIndex % monthlyMoves.length] / daysInMonth + dailySwing;
+    });
+  }
+
+  const dailyPriceMoves = makeDailyPriceMoves(start, dayCount);
 
   const minTotalCapital = 1;
   const maxTotalCapital = 100000000;
@@ -93,8 +114,12 @@
     const dropFactor = 1 - settings.drop / 100;
     const riseFactor = 1 + settings.rise / 100;
     const eventFactors = new Map(scenario.events.flatMap(({shock, rally}) => [[shock, dropFactor], [rally, riseFactor]]));
-    const driftFactor = (settings.factor / (dropFactor * riseFactor) ** scenario.events.length)
-      ** (1 / (dayCount - eventFactors.size));
+    const ordinaryPriceMove = dailyPriceMoves.reduce((sum, move, day) =>
+      eventFactors.has(start + day * dayMs) ? sum : sum + move, 0);
+    const eventPriceMove = scenario.events.length * Math.log(dropFactor * riseFactor);
+    // Fit the same terminal multiple after ordinary volatility and any exact event jumps.
+    const dailyDrift = (Math.log(settings.factor) - ordinaryPriceMove - eventPriceMove)
+      / (dayCount - eventFactors.size);
     const dailyActivity = [1.7, 0.15, 1.25, 0.55, 1.55, 0.65, 1.15];
     const maintenance = settings.maintenancePct / 100;
     const inRangeDailyRate = settings.gridApr / 100 / 365;
@@ -122,7 +147,7 @@
     for (let day = 0; day < dayCount; day++) {
       const time = start + day * dayMs;
       const date = new Date(time);
-      price *= eventFactors.get(time) ?? driftFactor;
+      price *= eventFactors.get(time) ?? Math.exp(dailyDrift + dailyPriceMoves[day]);
 
       if (!exit) {
         funding += quantity * price * dailyFunding;
@@ -256,7 +281,7 @@
       `−${decimal.format(values.drop)}% el ${dateName.format(shock)} · +${decimal.format(values.rise)}% el ${dateName.format(rally)}`);
     results.querySelector('.event-line').textContent = events.length
       ? `Caídas y rebotes programados · ${events.join(' / ')}`
-      : 'Variación gradual del precio';
+      : 'Trayectoria con retrocesos y recuperaciones, sin desplomes programados.';
     const splitDescription = firstReinvestment?.marginAmount > 0
       ? ` · capital ${capitalFormat.format(firstReinvestment.capitalAmount)} y margen ${capitalFormat.format(firstReinvestment.marginAmount)}`
       : '';
@@ -267,7 +292,7 @@
       .filter(row => values.year === 'all' || row.year === Number(values.year))
       .map(row => `<tr><th scope="row">${monthName.format(row.time)}</th>
         <td class="text-end">${dollars.format(row.grid)}</td>
-        <td class="text-end">${dollars.format(row.pnl)}</td>
+        <td class="text-end${row.pnl < 0 ? ' text-destructive' : ''}">${dollars.format(row.pnl)}</td>
         <td class="text-end">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.operating === null ? '—' : dollars.format(row.operating)}</td>
         <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
