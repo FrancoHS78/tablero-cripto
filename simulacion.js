@@ -197,6 +197,7 @@
         months.push({
           time, year:date.getUTCFullYear(), grid:monthlyGrid, pnl:equity - openingEquity,
           priceChange:price / openingPrice - 1,
+          cumulativePnl:equity - settings.capital,
           equity, out:monthlyOut, closed: Boolean(exit && exit.time < time - (date.getUTCDate() - 1) * dayMs),
           operating: exit ? null : operating,
           safetyMargin: exit ? null : safetyMargin,
@@ -297,8 +298,9 @@
       .map(row => `<tr><th scope="row">${monthName.format(row.time)}</th>
         <td class="text-end">${dollars.format(row.grid)}</td>
         <td class="text-end"><span${row.pnl < 0 ? ' class="text-destructive"' : ''}>${dollars.format(row.pnl)}</span><br><small>Activo ${priceChangeFormat.format(row.priceChange)}</small></td>
-        <td class="text-end">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.operating === null ? '—' : dollars.format(row.operating)}</td>
+        <td class="text-end${row.cumulativePnl < 0 ? ' text-destructive' : ''}">${dollars.format(row.cumulativePnl)}</td>
+        <td class="text-end">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
         <td class="text-end">${row.equityBufferPct === null ? '—' : `${marginPercentFormat.format(row.equityBufferPct)}%`}</td>
         <td class="text-end">${row.closed ? '—' : row.out}</td></tr>`).join('');
