@@ -16,18 +16,25 @@
   const monthName = new Intl.DateTimeFormat('es-MX', {month:'short', year:'2-digit', timeZone:'UTC'});
   const dateName = new Intl.DateTimeFormat('es-MX', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
   function makeScenarios(from, count) {
-    const baseline = {key:'baseline', label:'Sin salto'};
+    const baseline = {key:'baseline', label:'Sin caída', events:[]};
     if (count < 3) return [baseline];
     // Keep the timing of both shocks and rebounds proportionate to the remaining horizon.
-    const event = (shockOffset, rallyOffset) => {
-      const shockDay = Math.min(count - 2, Math.round(count * shockOffset / 1096));
-      const rallyDay = Math.min(count - 1, Math.max(shockDay + 1, Math.round(count * rallyOffset / 1096)));
-      return {shock:from + shockDay * dayMs, rally:from + rallyDay * dayMs};
+    const event = (shockOffset, rallyOffset, firstDay, lastDay) => {
+      const shockDay = Math.max(firstDay, Math.min(lastDay - 1, Math.round(count * shockOffset / 1096)));
+      const rallyDay = Math.min(lastDay, Math.max(shockDay + 1, Math.round(count * rallyOffset / 1096)));
+      return {shock:from + shockDay * dayMs, rally:from + rallyDay * dayMs, rallyDay};
     };
-    return [baseline,
-      {key:'early', label:'Caída temprana', ...event(104, 165)},
-      {key:'late', label:'Caída tardía', ...event(835, 896)}
+    const early = event(104, 165, 0, count >= 5 ? count - 3 : count - 1);
+    const late = event(835, 896, 0, count - 1);
+    const outcomes = [baseline,
+      {key:'early', label:'Caída temprana', events:[early]},
+      {key:'late', label:'Caída tardía', events:[late]}
     ];
+    if (count >= 5) {
+      const second = event(835, 896, early.rallyDay + 1, count - 1);
+      outcomes.push({key:'both', label:'Temprana + tardía', events:[early, second]});
+    }
+    return outcomes;
   }
 
   const scenarios = makeScenarios(start, dayCount);
@@ -85,9 +92,9 @@
   function simulate(settings, scenario) {
     const dropFactor = 1 - settings.drop / 100;
     const riseFactor = 1 + settings.rise / 100;
-    const driftFactor = scenario.shock
-      ? (settings.factor / (dropFactor * riseFactor)) ** (1 / (dayCount - 2))
-      : settings.factor ** (1 / dayCount);
+    const eventFactors = new Map(scenario.events.flatMap(({shock, rally}) => [[shock, dropFactor], [rally, riseFactor]]));
+    const driftFactor = (settings.factor / (dropFactor * riseFactor) ** scenario.events.length)
+      ** (1 / (dayCount - eventFactors.size));
     const dailyActivity = [1.7, 0.15, 1.25, 0.55, 1.55, 0.65, 1.15];
     const maintenance = settings.maintenancePct / 100;
     const inRangeDailyRate = settings.gridApr / 100 / 365;
@@ -115,8 +122,7 @@
     for (let day = 0; day < dayCount; day++) {
       const time = start + day * dayMs;
       const date = new Date(time);
-      const multiplier = time === scenario.shock ? dropFactor : time === scenario.rally ? riseFactor : driftFactor;
-      price *= multiplier;
+      price *= eventFactors.get(time) ?? driftFactor;
 
       if (!exit) {
         funding += quantity * price * dailyFunding;
@@ -246,10 +252,11 @@
       <td>${exit ? `${exit.status} · ${dateName.format(exit.time)}` : 'Fin del plazo'}</td></tr>`).join('')
       + `<tr><th scope="row">Spot</th><td class="text-end">${dollars.format(values.capital * values.factor)}</td><td>Fin del plazo</td></tr>`;
     const {scenario, firstReinvestment} = selected;
-    const events = scenario.shock
-      ? `−${decimal.format(values.drop)}% el ${dateName.format(scenario.shock)} · +${decimal.format(values.rise)}% el ${dateName.format(scenario.rally)}`
+    const events = scenario.events.map(({shock, rally}) =>
+      `−${decimal.format(values.drop)}% el ${dateName.format(shock)} · +${decimal.format(values.rise)}% el ${dateName.format(rally)}`);
+    results.querySelector('.event-line').textContent = events.length
+      ? `Caídas y rebotes programados · ${events.join(' / ')}`
       : 'Variación gradual del precio';
-    results.querySelector('.event-line').textContent = events;
     const splitDescription = firstReinvestment?.marginAmount > 0
       ? ` · capital ${capitalFormat.format(firstReinvestment.capitalAmount)} y margen ${capitalFormat.format(firstReinvestment.marginAmount)}`
       : '';
