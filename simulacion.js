@@ -6,6 +6,7 @@
   const dayMs = 86400000;
   const dayCount = (end - start) / dayMs;
   const dollars = new Intl.NumberFormat('es-MX', {maximumFractionDigits:0});
+  const capitalFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
   const decimal = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
   const monthName = new Intl.DateTimeFormat('es-MX', {month:'short', year:'2-digit', timeZone:'UTC'});
   const dateName = new Intl.DateTimeFormat('es-MX', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
@@ -15,8 +16,10 @@
     {key:'late', label:'Caída tardía', shock:Date.UTC(2029, 3, 15), rally:Date.UTC(2029, 5, 15)}
   ];
 
+  const minTotalCapital = 1;
+  const maxTotalCapital = 100000000;
   const core = [
-    ['capital', 'Capital inicial (USDT)', 2000, 1, 100000000],
+    ['capital', 'Capital inicial total (USDT)', 2000, minTotalCapital, maxTotalCapital],
     ['operatingPct', 'Aporte a operativo (%)', 25, 1, 100],
     ['factor', 'Precio final del activo (×)', 5, 0.01, 1000],
     ['gridApr', 'Rejilla anual en rango (%)', 300, 0, 1000],
@@ -36,7 +39,13 @@
     </label>`;
   }
 
-  root.querySelector('.core').innerHTML = core.map(field).join('');
+  root.querySelector('.core').innerHTML = `
+    <label class="form-label">Monto que ingresas
+      <select class="form-select" name="capitalBasis">
+        <option value="total">Capital inicial total</option>
+        <option value="operating">Capital operativo</option>
+      </select>
+    </label>${core.map(field).join('')}`;
   root.querySelector('.risk').innerHTML = risk.map(field).join('');
 
   function simulate(settings, scenario) {
@@ -126,24 +135,50 @@
     return {months, exit, equity, funding, realizedGrid, price, scenario, firstReinvestment};
   }
 
-  const controls = Array.from(root.querySelectorAll('.core input, .risk input, .filters select'));
+  const controls = Array.from(root.querySelectorAll('.core input, .core select, .risk input, .filters select'));
   const defaults = Object.fromEntries(controls.map(input => [input.name, input.value]));
   const alert = root.querySelector('[role=alert]');
   const results = root.querySelector('.results');
+  const capitalInput = root.querySelector('input[name=capital]');
+  const allocationInput = root.querySelector('input[name=operatingPct]');
+  const basisInput = root.querySelector('select[name=capitalBasis]');
+  const breakdown = root.querySelector('#capital-breakdown');
+  let previousBasis = basisInput.value;
+
+  function splitCapital(amount, operatingPct, basis) {
+    const share = operatingPct / 100;
+    const total = basis === 'operating' ? amount / share : amount;
+    const operating = basis === 'operating' ? amount : amount * share;
+    return {total, operating, margin:total - operating};
+  }
+
+  function setCapitalBounds() {
+    const fraction = basisInput.value === 'operating' && allocationInput.value && allocationInput.validity.valid
+      ? allocationInput.valueAsNumber / 100 : 1;
+    capitalInput.min = minTotalCapital * fraction;
+    capitalInput.max = maxTotalCapital * fraction;
+  }
 
   function render() {
+    setCapitalBounds();
+    capitalInput.closest('label').firstChild.textContent = basisInput.value === 'operating'
+      ? 'Capital operativo (USDT)' : 'Capital inicial total (USDT)';
     const invalid = controls.find(input => input.type === 'number' && (!input.value || !input.validity.valid));
     alert.hidden = !invalid;
     results.hidden = Boolean(invalid);
     if (invalid) {
       const label = invalid.closest('label').firstChild.textContent.trim();
       alert.textContent = `${label}. Introduce un valor entre ${invalid.min} y ${invalid.max}.`;
+      breakdown.textContent = '';
       return false;
     }
 
     const values = Object.fromEntries(controls.map(input => [
       input.name, input.type === 'number' ? input.valueAsNumber : input.value
     ]));
+    const {total, operating, margin} = splitCapital(values.capital, values.operatingPct, values.capitalBasis);
+    values.capital = total;
+    breakdown.textContent = `Capital inicial total ${capitalFormat.format(total)} USDT · Capital operativo ${capitalFormat.format(operating)} USDT · Margen de seguridad inicial ${capitalFormat.format(margin)} USDT`;
     const outcomes = scenarios.map(scenario => simulate({...modelSettings, ...values}, scenario));
     const selected = outcomes.find(outcome => outcome.scenario.key === values.scenario);
     results.querySelector('.comparison tbody').innerHTML = outcomes.map(({scenario, exit, equity}) => `
@@ -170,16 +205,32 @@
 
   function restore(saved) {
     for (const input of controls) {
+      if (input === capitalInput) continue;
       const value = saved?.[input.name];
       input.value = typeof value === 'string' ? value : defaults[input.name];
       if (!input.value || !input.validity.valid) input.value = defaults[input.name];
     }
+    setCapitalBounds();
+    const defaultCapital = basisInput.value === 'operating'
+      ? Number(defaults.capital) * allocationInput.valueAsNumber / 100 : defaults.capital;
+    capitalInput.value = saved?.capital ?? defaultCapital;
+    if (!capitalInput.value || !capitalInput.validity.valid) capitalInput.value = defaultCapital;
+    previousBasis = basisInput.value;
     render();
   }
 
   root.addEventListener('asset-selected', event => restore(event.detail));
   root.addEventListener('input', event => {
-    if (!controls.includes(event.target) || !render()) return;
+    if (!controls.includes(event.target)) return;
+    if (event.target === basisInput && basisInput.value !== previousBasis) {
+      if (capitalInput.value && capitalInput.validity.valid && allocationInput.value && allocationInput.validity.valid) {
+        const split = splitCapital(capitalInput.valueAsNumber, allocationInput.valueAsNumber, previousBasis);
+        const next = basisInput.value === 'operating' ? split.operating : split.total;
+        capitalInput.value = Number(next.toPrecision(14));
+      }
+      previousBasis = basisInput.value;
+    }
+    if (!render()) return;
     const values = Object.fromEntries(controls.map(input => [input.name,input.value]));
     root.dispatchEvent(new CustomEvent('simulation-updated', {detail:values}));
   });
