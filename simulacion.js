@@ -13,6 +13,7 @@
   const capitalFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
   const decimal = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
   const marginPercentFormat = new Intl.NumberFormat('es-MX', {minimumFractionDigits:1, maximumFractionDigits:1});
+  const priceChangeFormat = new Intl.NumberFormat('es-MX', {style:'percent', minimumFractionDigits:1, maximumFractionDigits:1, signDisplay:'exceptZero'});
   const monthName = new Intl.DateTimeFormat('es-MX', {month:'short', year:'2-digit', timeZone:'UTC'});
   const dateName = new Intl.DateTimeFormat('es-MX', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
   function makeScenarios(from, count) {
@@ -141,6 +142,7 @@
     const markedEquity = () => settings.capital + realizedGrid - funding + quantity * price - cost;
     const months = [];
     let openingEquity = settings.capital;
+    let openingPrice = price;
     let monthlyGrid = 0;
     let monthlyOut = 0;
 
@@ -194,6 +196,7 @@
         const safetyMargin = initialSafetyMargin + distributedGrid * (1 - capitalShare);
         months.push({
           time, year:date.getUTCFullYear(), grid:monthlyGrid, pnl:equity - openingEquity,
+          priceChange:price / openingPrice - 1,
           equity, out:monthlyOut, closed: Boolean(exit && exit.time < time - (date.getUTCDate() - 1) * dayMs),
           operating: exit ? null : operating,
           safetyMargin: exit ? null : safetyMargin,
@@ -201,6 +204,7 @@
           equityBufferPct: exit ? null : 100 * (equity - operating) / equity
         });
         openingEquity = equity;
+        openingPrice = price;
         monthlyGrid = 0;
         monthlyOut = 0;
       }
@@ -292,7 +296,7 @@
       .filter(row => values.year === 'all' || row.year === Number(values.year))
       .map(row => `<tr><th scope="row">${monthName.format(row.time)}</th>
         <td class="text-end">${dollars.format(row.grid)}</td>
-        <td class="text-end${row.pnl < 0 ? ' text-destructive' : ''}">${dollars.format(row.pnl)}</td>
+        <td class="text-end"><span${row.pnl < 0 ? ' class="text-destructive"' : ''}>${dollars.format(row.pnl)}</span><br><small>Activo ${priceChangeFormat.format(row.priceChange)}</small></td>
         <td class="text-end">${dollars.format(row.equity)}</td>
         <td class="text-end">${row.operating === null ? '—' : dollars.format(row.operating)}</td>
         <td class="text-end">${row.safetyMargin === null ? '—' : `${dollars.format(row.safetyMargin)}<br><small>${marginPercentFormat.format(row.safetyMarginPct)}%</small>`}</td>
