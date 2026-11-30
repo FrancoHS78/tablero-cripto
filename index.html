@@ -6,14 +6,14 @@
 <meta name="description" content="Calcula el crecimiento del capital y la rejilla para cualquier criptomoneda.">
 <title>Tablero Cripto</title>
 <link rel="stylesheet" href="./estilos.css">
-<script defer src="./simulacion.js?v=capital-margen"></script>
+<script defer src="./simulacion.js?v=plazo-capital-margen"></script>
 <script defer src="./tablero.js"></script>
 </head>
 <body>
 <main class="shell">
   <header class="header">
-    <div><h1>Tablero Cripto</h1><p>Capital, rejilla y simulación de 36 meses.</p></div>
-    <a class="button primary" id="simulation-link" href="#simulacion">Simulación de 36 meses</a>
+    <div><h1>Tablero Cripto</h1><p id="simulation-period">Capital y rejilla hasta diciembre de 2029.</p></div>
+    <a class="button primary" id="simulation-link" href="#simulacion">Ver simulación</a>
   </header>
   <section class="panel controls" aria-label="Seleccionar activo">
     <label>Activo <select id="asset-select"></select></label>
@@ -42,15 +42,10 @@
     <div class="fields filters">
       <label class="form-label">Detalle mensual
         <select class="form-select" name="scenario">
-          <option value="early">Caída temprana</option>
-          <option value="late">Caída tardía</option>
-          <option value="baseline">Sin salto</option>
         </select>
       </label>
       <label class="form-label">Año
         <select class="form-select" name="year">
-          <option>2027</option><option>2028</option><option>2029</option>
-          <option value="all">Todos</option>
         </select>
       </label>
     </div>
@@ -68,7 +63,7 @@
     </table>
   </div>
   </section>
-  <footer>Enero 2027 a diciembre 2029. La simulación hipotética usa exposición de 3× sobre el operativo, margen de mantenimiento de 1% y funding anual de 8%. Los ajustes se guardan en este navegador.</footer>
+  <footer>La simulación hipotética usa exposición de 3× sobre el operativo, margen de mantenimiento de 1% y funding anual de 8%. Los ajustes se guardan en este navegador.</footer>
 </main>
 </body>
 </html>

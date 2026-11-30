@@ -1,7 +1,11 @@
 (() => {
   const root = document.querySelector('.shell');
 
-  const start = Date.UTC(2027, 0, 1);
+  function localCalendarDay(now = new Date()) {
+    return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  const start = localCalendarDay();
   const end = Date.UTC(2030, 0, 1);
   const dayMs = 86400000;
   const dayCount = (end - start) / dayMs;
@@ -10,11 +14,22 @@
   const decimal = new Intl.NumberFormat('es-MX', {maximumFractionDigits:2});
   const monthName = new Intl.DateTimeFormat('es-MX', {month:'short', year:'2-digit', timeZone:'UTC'});
   const dateName = new Intl.DateTimeFormat('es-MX', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
-  const scenarios = [
-    {key:'baseline', label:'Sin salto'},
-    {key:'early', label:'Caída temprana', shock:Date.UTC(2027, 3, 15), rally:Date.UTC(2027, 5, 15)},
-    {key:'late', label:'Caída tardía', shock:Date.UTC(2029, 3, 15), rally:Date.UTC(2029, 5, 15)}
-  ];
+  function makeScenarios(from, count) {
+    const baseline = {key:'baseline', label:'Sin salto'};
+    if (count < 3) return [baseline];
+    // Keep the timing of both shocks and rebounds proportionate to the remaining horizon.
+    const event = (shockOffset, rallyOffset) => {
+      const shockDay = Math.min(count - 2, Math.round(count * shockOffset / 1096));
+      const rallyDay = Math.min(count - 1, Math.max(shockDay + 1, Math.round(count * rallyOffset / 1096)));
+      return {shock:from + shockDay * dayMs, rally:from + rallyDay * dayMs};
+    };
+    return [baseline,
+      {key:'early', label:'Caída temprana', ...event(104, 165)},
+      {key:'late', label:'Caída tardía', ...event(835, 896)}
+    ];
+  }
+
+  const scenarios = makeScenarios(start, dayCount);
 
   const minTotalCapital = 1;
   const maxTotalCapital = 100000000;
@@ -58,6 +73,17 @@
       </select>
     </label>`;
   root.querySelector('.risk').innerHTML = risk.map(field).join('');
+  const yearSelect = root.querySelector('select[name=year]');
+  const scenarioSelect = root.querySelector('select[name=scenario]');
+  for (let year = new Date(start).getUTCFullYear(); year < 2030; year++) {
+    yearSelect.add(new Option(String(year)));
+  }
+  yearSelect.add(new Option('Todos', 'all'));
+  for (const scenario of scenarios) scenarioSelect.add(new Option(scenario.label, scenario.key));
+  scenarioSelect.value = dayCount >= 3 ? 'early' : 'baseline';
+  root.querySelector('#simulation-period').textContent = dayCount > 0
+    ? `Del ${dateName.format(start)} al ${dateName.format(end - dayMs)}`
+    : `El plazo de simulación terminó el ${dateName.format(end - dayMs)}.`;
 
   function simulate(settings, scenario) {
     const dropFactor = 1 - settings.drop / 100;
@@ -173,6 +199,10 @@
   }
 
   function render() {
+    if (dayCount <= 0) {
+      results.hidden = true;
+      return false;
+    }
     setCapitalBounds();
     capitalInput.closest('label').firstChild.textContent = basisInput.value === 'operating'
       ? 'Capital operativo (USDT)' : 'Capital inicial total (USDT)';
