@@ -47,7 +47,7 @@
   const modelSettings = {
     leverage:3, lower:30, upper:25, maintenancePct:1, fundingPct:8
   };
-  const capitalShares = { '1:0':1, '1:1':1 / 2, '1:2':1 / 3, '1:3':1 / 4, '1:4':1 / 5, '0:1':0 };
+  const capitalShares = { '1:0':1, '2:1':2 / 3, '1:1':1 / 2, '1:2':1 / 3, '1:3':1 / 4, '1:4':1 / 5, '0:1':0 };
 
   function field([key, label, value, min, max]) {
     return `<label class="form-label">${label}
@@ -65,6 +65,7 @@
     <label class="form-label">Reparto de ganancia de rejilla
       <select class="form-select" name="gridAllocation">
         <option value="1:0">100% a capital</option>
+        <option value="2:1">2 a capital / 1 a margen</option>
         <option value="1:1">1 a capital / 1 a margen</option>
         <option value="1:2">1 a capital / 2 a margen</option>
         <option value="1:3">1 a capital / 3 a margen</option>
